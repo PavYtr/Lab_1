@@ -56,6 +56,12 @@ typedef struct CEcoHeapSort_D8D41318 {
     /* Instance data */
     char_t* m_Name;
 
+    /* Private identity and borrowed controlling unknown for ACOM aggregation. */
+    IEcoUnknownVTbl* m_pVTblINondelegatingUnknown;
+    IEcoUnknown* m_pIUnkOuter;
+
 } CEcoHeapSort_D8D41318;
+
+extern IEcoUnknownVTbl g_CEcoHeapSort_NondelegatingVTbl;
 
 #endif /* __C_ECOHEAPSORT_H__ */

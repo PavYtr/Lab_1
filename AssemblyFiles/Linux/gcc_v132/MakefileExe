@@ -100,7 +100,9 @@ endif
 # --- Output Directory Mapping ---
 CONFIG_DIR = $(if $(filter 1,$(DEBUG)),Debug,Release)
 OUT_DIR = $(PROJECT_ROOT)/BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)$(BASE_TARGET)$(CONFIG_DIR)
-OUT_NAME = EcoHeapSort
+OUT_NAME ?= EcoHeapSort
+CLIENT_SOURCE ?= EcoHeapSort
+CLIENT_VARIANT ?=
 
 # --- Compilation Flags ---
 # Includes
@@ -122,7 +124,7 @@ LIB_DIR = -L "$(ECO_FRAMEWORK)$(SLASH)Eco.Core1$(SLASH)BuildFiles$(SLASH)$(PLATF
 -L "$(PROJECT_ROOT)/BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)$(BASE_TARGET)$(CONFIG_DIR)"
 
 # Global Compiler Flags (-DECO_LINUX )
-CCFLAGS = $(SYSROOT) -Wall -ffreestanding -fno-builtin $(CCFLAGS_BASE) $(CCFLAGS_ARCH) -DUGUID_UTILITY -DECO_LINUX $(LANG_STD_FLAGS) $(INC)
+CCFLAGS = $(SYSROOT) -Wall -ffreestanding -fno-builtin $(CCFLAGS_BASE) $(CCFLAGS_ARCH) -DUGUID_UTILITY -DECO_LINUX $(LANG_STD_FLAGS) $(INC) $(EXTRA_CCFLAGS)
 
 # Debug vs Release Flags
 ifeq ($(DEBUG), 1)
@@ -133,7 +135,7 @@ endif
 
 ifeq ($(TARGET), 1)
     # Eco archives refer to each other; rescan the group until resolved.
-    LIBS_TARGET = -Wl,--start-group -lA3A5BD4760D34C1691719DF4D8D41318 -l$(ECO_GEN_SYS_LIB) -l00000000000000000000000042757331 -l0000000000000000000000004D656D31 -l00000000000000000000000046534D31 -Wl,--end-group -lm -ldl -lgcc
+    LIBS_TARGET = -Wl,--start-group -lA3A5BD4760D34C1691719DF4D8D41318 $(EXTRA_LIBS) -l$(ECO_GEN_SYS_LIB) -l00000000000000000000000042757331 -l0000000000000000000000004D656D31 -l00000000000000000000000046534D31 -Wl,--end-group -lm -ldl -lgcc
 else
     LIBS_TARGET = -lgcc -ldl -l$(ECO_GEN_SYS_LIB)
 endif
@@ -143,11 +145,11 @@ LDFLAGS = $(SYSROOT) $(LDFLAGS_ARCH)
 LIBS = $(LIB_DIR) $(LIBS_TARGET)
 
 # --- Source and Object Files ---
-SRC_C = $(PROJECT_ROOT)/UnitTestFiles$(SLASH)SourceFiles$(SLASH)EcoHeapSort.c
+SRC_C = $(PROJECT_ROOT)/UnitTestFiles$(SLASH)SourceFiles$(SLASH)$(CLIENT_SOURCE).c
 SRC_S = 
 
-OBJ_DIR = $(OUT_DIR)/obj/client
-OBJ = $(OBJ_DIR)/EcoHeapSort.o
+OBJ_DIR = $(OUT_DIR)/obj/client$(CLIENT_VARIANT)
+OBJ = $(OBJ_DIR)/$(CLIENT_SOURCE).o
 DEP = $(OBJ:.o=.d)
 COMPONENT_LIB = $(OUT_DIR)/libA3A5BD4760D34C1691719DF4D8D41318.a
 

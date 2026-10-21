@@ -52,6 +52,9 @@ make -C AssemblyFiles/Linux/gcc_v132 -f Makefile TARGET=2 ARCH=x86_64 DEBUG=1
 Там находятся программа измерений, исходные данные, графики и анализ в формате
 Word для раздела отчётности о производительности.
 
+Описание лабораторной №2, схем ACOM и команд проверки:
+[DesignFiles/Lab2.md](DesignFiles/Lab2.md).
+
 # Project Structure
 
 This document describes the organization of folders and files within the project repository.

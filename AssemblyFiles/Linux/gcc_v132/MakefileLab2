@@ -1,0 +1,59 @@
+# Reuse the existing toolchain, platform flags, Eco libraries and client rules.
+PROVIDER ?= A
+ifneq ($(filter $(PROVIDER),A C),$(PROVIDER))
+$(error PROVIDER must be A or C: those teacher components share their CID)
+endif
+OUT_NAME = EcoLab2$(PROVIDER)
+CLIENT_SOURCE = EcoLab2
+CLIENT_VARIANT = /Lab2$(PROVIDER)
+ifeq ($(PROVIDER),C)
+EXTRA_CCFLAGS = -DECO_TEST_PROVIDER_C
+endif
+LAB2_LIB_DIR = $(OUT_DIR)/Lab2
+PROVIDER_LIB = $(LAB2_LIB_DIR)/$(PROVIDER)/lib4828F6552E4540E78121EBD220DC360E.a
+B_LIB = $(LAB2_LIB_DIR)/libAE202E543CE54550899603BD70C62565.a
+D_LIB = $(LAB2_LIB_DIR)/lib3A8E44677E82475CB4A3719ED8397E61.a
+E_LIB = $(LAB2_LIB_DIR)/lib872FEF1DE3314B87AD44D1E7C232C2F0.a
+LAB2_LIB = $(LAB2_LIB_DIR)/lib7414119208E64736AB0291D080C56228.a
+EXTRA_LIBS = $(LAB2_LIB) $(PROVIDER_LIB) $(B_LIB) $(D_LIB) $(E_LIB)
+
+include $(dir $(abspath $(lastword $(MAKEFILE_LIST))))MakefileExe
+
+ifneq ($(TARGET),1)
+$(error Lab2 tests use static Eco registration; use the original Makefile for dynamic Lab1)
+endif
+CALCULATOR_DEPS = $(wildcard $(PROJECT_ROOT)/HeaderFiles/CEcoACOM*.h $(PROJECT_ROOT)/HeaderFiles/CEcoCalculator.h $(PROJECT_ROOT)/SharedFiles/IEcoCalculator*.h $(PROJECT_ROOT)/SharedFiles/IdEcoCalculator*.h)
+
+# Each provider is an independent component with the teacher's factory symbol.
+define calculator_rule
+$(1): $(PROJECT_ROOT)/SourceFiles/CEcoCalculator.c $(CALCULATOR_DEPS) $(MAKEFILE_DIR)/MakefileLab2
+	@mkdir -p $$(dir $$@)
+	$(CC) $(CCFLAGS) -DECO_CALCULATOR_KIND=$(2) -c $$< -o $$@.o
+	$(AR) rcs $$@ $$@.o
+endef
+ifeq ($(PROVIDER),A)
+$(eval $(call calculator_rule,$(PROVIDER_LIB),1))
+else
+$(eval $(call calculator_rule,$(PROVIDER_LIB),3))
+endif
+$(eval $(call calculator_rule,$(B_LIB),2))
+$(eval $(call calculator_rule,$(D_LIB),4))
+$(eval $(call calculator_rule,$(E_LIB),5))
+
+LAB2_OBJ = $(LAB2_LIB_DIR)/CEcoLab2.o $(LAB2_LIB_DIR)/CEcoLab2Factory.o
+$(LAB2_LIB_DIR)/%.o: $(PROJECT_ROOT)/SourceFiles/%.c $(wildcard $(PROJECT_ROOT)/HeaderFiles/*.h $(PROJECT_ROOT)/SharedFiles/*.h) $(MAKEFILE_DIR)/MakefileLab2
+	@mkdir -p $(dir $@)
+	$(CC) $(CCFLAGS) -MMD -MP -c $< -o $@
+$(LAB2_LIB): $(LAB2_OBJ)
+	$(AR) rcs $@ $^
+$(OUT_DIR)/$(OUT_NAME): $(EXTRA_LIBS)
+-include $(LAB2_OBJ:.o=.d)
+
+.PHONY: check check-all
+check: all
+	$(OUT_DIR)/$(OUT_NAME)
+check-all:
+	$(MAKE) -C $(MAKEFILE_DIR) -f MakefileExe TARGET=1 ARCH=$(ARCH) DEBUG=$(DEBUG)
+	$(OUT_DIR)/EcoHeapSort
+	$(MAKE) -C $(MAKEFILE_DIR) -f MakefileLab2 TARGET=1 ARCH=$(ARCH) DEBUG=$(DEBUG) PROVIDER=A check
+	$(MAKE) -C $(MAKEFILE_DIR) -f MakefileLab2 TARGET=1 ARCH=$(ARCH) DEBUG=$(DEBUG) PROVIDER=C check

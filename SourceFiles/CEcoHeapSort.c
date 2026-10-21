@@ -46,6 +46,10 @@ static int16_t ECOCALLMETHOD CEcoHeapSort_D8D41318_QueryInterface(/* in */ IEcoH
         return ERR_ECO_POINTER;
     }
 
+    if (pCMe->m_pIUnkOuter != 0) {
+        return pCMe->m_pIUnkOuter->pVTbl->QueryInterface(pCMe->m_pIUnkOuter, riid, ppv);
+    }
+
     /* Validate and retrieve requested interface */
     if ( IsEqualUGUID(riid, &IID_IEcoHeapSort) ) {
         *ppv = &pCMe->m_pVTblIEcoHeapSort;
@@ -86,6 +90,9 @@ static uint32_t ECOCALLMETHOD CEcoHeapSort_D8D41318_AddRef(/* in */ IEcoHeapSort
         return -1; /* ERR_ECO_POINTER */
     }
 
+    if (pCMe->m_pIUnkOuter != 0) {
+        return pCMe->m_pIUnkOuter->pVTbl->AddRef(pCMe->m_pIUnkOuter);
+    }
     return ++pCMe->m_cRef;
 }
 
@@ -106,6 +113,10 @@ static uint32_t ECOCALLMETHOD CEcoHeapSort_D8D41318_Release(/* in */ IEcoHeapSor
     /* Pointer Validation */
     if (me == 0 ) {
         return -1; /* ERR_ECO_POINTER */
+    }
+
+    if (pCMe->m_pIUnkOuter != 0) {
+        return pCMe->m_pIUnkOuter->pVTbl->Release(pCMe->m_pIUnkOuter);
     }
 
     /* Decrementing the component's reference count */
@@ -335,6 +346,8 @@ static int16_t ECOCALLMETHOD createCEcoHeapSort_D8D41318(/* in */ CEcoHeapSort_D
 
 
 
+    /* Borrowed: retaining the controller would create a reference cycle. */
+    pCMe->m_pIUnkOuter = pIUnkOuter;
     return ERR_ECO_SUCCESS;
 }
 
@@ -366,6 +379,55 @@ static void ECOCALLMETHOD deleteCEcoHeapSort_D8D41318(/* in */ CEcoHeapSort_D8D4
     }
 }
 
+static CEcoHeapSort_D8D41318* FromUnknown(IEcoUnknown* me) {
+    return (CEcoHeapSort_D8D41318*)((unsigned char*)me -
+        offsetof(CEcoHeapSort_D8D41318, m_pVTblINondelegatingUnknown));
+}
+
+static uint32_t ECOCALLMETHOD InnerAddRef(IEcoUnknown* me) {
+    if (me == 0) return (uint32_t)-1;
+    return ++FromUnknown(me)->m_cRef;
+}
+
+static uint32_t ECOCALLMETHOD InnerRelease(IEcoUnknown* me) {
+    CEcoHeapSort_D8D41318* object;
+    if (me == 0) return (uint32_t)-1;
+    object = FromUnknown(me);
+    if (--object->m_cRef == 0) {
+        object->Delete(object);
+        return 0;
+    }
+    return object->m_cRef;
+}
+
+static int16_t ECOCALLMETHOD InnerQuery(IEcoUnknown* me, const UGUID* iid, void** out) {
+    CEcoHeapSort_D8D41318* object;
+    if (out == 0) return ERR_ECO_POINTER;
+    *out = 0;
+    if (me == 0 || iid == 0) return ERR_ECO_POINTER;
+    object = FromUnknown(me);
+    if (IsEqualUGUID(iid, &IID_IEcoUnknown)) {
+        *out = me;
+        InnerAddRef(me);
+        return ERR_ECO_SUCCESS;
+    }
+    if (IsEqualUGUID(iid, &IID_IEcoHeapSort)) {
+        *out = &object->m_pVTblIEcoHeapSort;
+        object->m_pVTblIEcoHeapSort->AddRef((IEcoHeapSort*)*out);
+    }
+    else if (IsEqualUGUID(iid, &IID_IEcoSortAndSearch)) {
+        *out = &object->m_pVTblIEcoSortAndSearch;
+        object->m_pVTblIEcoSortAndSearch->AddRef((IEcoSortAndSearch*)*out);
+    }
+    else return ERR_ECO_NOINTERFACE;
+    /* Public references belong to the controller, private references to Lab1. */
+    return ERR_ECO_SUCCESS;
+}
+
+IEcoUnknownVTbl g_CEcoHeapSort_NondelegatingVTbl = {
+    InnerQuery, InnerAddRef, InnerRelease
+};
+
 /* IEcoHeapSort Virtual Table */
 IEcoHeapSortVTbl g_x2245125DB01140359FCA43A4406E50B5VTbl_D8D41318 = {
     CEcoHeapSort_D8D41318_QueryInterface,
@@ -394,5 +456,7 @@ CEcoHeapSort_D8D41318 g_xCEcoHeapSort_D8D41318 = {
     1, /* m_cRef */
     0, /* m_pIMem */
     0, /* m_pISys */
-    0  /* m_Name */
+    0, /* m_Name */
+    &g_CEcoHeapSort_NondelegatingVTbl,
+    0  /* m_pIUnkOuter */
 };

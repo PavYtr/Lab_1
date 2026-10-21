@@ -158,9 +158,8 @@ static int16_t ECOCALLMETHOD CEcoHeapSort_D8D41318Factory_Alloc(/* in */ struct 
         return result; /* ERR_ECO_POINTER */
     }
 
-    /* This preparation-stage component does not implement aggregation. */
-    if (pIUnknownOuter != 0) {
-        /* aggregation not supported */
+    /* An aggregate can only be created through its private unknown. */
+    if (pIUnknownOuter != 0 && !IsEqualUGUID(riid, &IID_IEcoUnknown)) {
         return ERR_ECO_NOAGGREGATION;
     }
 
@@ -233,8 +232,14 @@ static int16_t ECOCALLMETHOD CEcoHeapSort_D8D41318Factory_Alloc(/* in */ struct 
 
 
     /* Getting a pointer to the interface */
-    pIUnk = (IEcoUnknown*)pCObj;
-    result = pIUnk->pVTbl->QueryInterface(pIUnk, riid, ppv);
+    pIUnk = (IEcoUnknown*)&pCObj->m_pVTblINondelegatingUnknown;
+    if (pIUnknownOuter == 0 && IsEqualUGUID(riid, &IID_IEcoUnknown)) {
+        /* Keep the standalone Lab1 identity used by existing clients. */
+        result = pCObj->m_pVTblIEcoHeapSort->QueryInterface((IEcoHeapSort*)pCObj, riid, ppv);
+    }
+    else {
+        result = pIUnk->pVTbl->QueryInterface(pIUnk, riid, ppv);
+    }
 
     /* Decrementing the reference requested by the Component Factory */
     pIUnk->pVTbl->Release(pIUnk);
