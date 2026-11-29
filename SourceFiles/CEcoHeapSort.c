@@ -22,6 +22,8 @@
 #include "IEcoInterfaceBus1.h"
 #include "IEcoInterfaceBus1MemExt.h"
 #include "CEcoHeapSort.h"
+#include "CEcoHeapSortEnumConnectionPoints.h"
+#include "IEcoHeapSortEvents.h"
 #include <stddef.h>
 /*
  *
@@ -62,6 +64,10 @@ static int16_t ECOCALLMETHOD CEcoHeapSort_D8D41318_QueryInterface(/* in */ IEcoH
     }
     else if ( IsEqualUGUID(riid, &IID_IEcoSortAndSearch) ) {
         *ppv = &pCMe->m_pVTblIEcoSortAndSearch;
+        pCMe->m_pVTblIEcoHeapSort->AddRef((IEcoHeapSort*)pCMe);
+    }
+    else if ( IsEqualUGUID(riid, &IID_IEcoConnectionPointContainer) ) {
+        *ppv = &pCMe->m_pVTblICPC;
         pCMe->m_pVTblIEcoHeapSort->AddRef((IEcoHeapSort*)pCMe);
     }
     else {
@@ -153,7 +159,97 @@ static uint32_t ECOCALLMETHOD CEcoHeapSort_SortRelease(IEcoSortAndSearchPtr_t me
     return CEcoHeapSort_D8D41318_Release((IEcoHeapSort*)CEcoHeapSort_FromSort(me));
 }
 
-static void CEcoHeapSort_Swap(unsigned char* left, unsigned char* right, size_t size) {
+static CEcoHeapSort_D8D41318* CEcoHeapSort_FromCPC(IEcoConnectionPointContainer* me) {
+    if (me == 0) return 0;
+    return (CEcoHeapSort_D8D41318*)((unsigned char*)me -
+        offsetof(CEcoHeapSort_D8D41318, m_pVTblICPC));
+}
+
+static int16_t ECOCALLMETHOD CEcoHeapSort_CPCQueryInterface(
+    IEcoConnectionPointContainer* me, const UGUID* iid, void** out) {
+    return CEcoHeapSort_D8D41318_QueryInterface(
+        (IEcoHeapSort*)CEcoHeapSort_FromCPC(me), iid, out);
+}
+static uint32_t ECOCALLMETHOD CEcoHeapSort_CPCAddRef(IEcoConnectionPointContainer* me) {
+    return CEcoHeapSort_D8D41318_AddRef((IEcoHeapSort*)CEcoHeapSort_FromCPC(me));
+}
+static uint32_t ECOCALLMETHOD CEcoHeapSort_CPCRelease(IEcoConnectionPointContainer* me) {
+    return CEcoHeapSort_D8D41318_Release((IEcoHeapSort*)CEcoHeapSort_FromCPC(me));
+}
+static int16_t ECOCALLMETHOD CEcoHeapSort_EnumConnectionPoints(
+    IEcoConnectionPointContainer* me, IEcoEnumConnectionPoints** out) {
+    CEcoHeapSort_D8D41318* object = CEcoHeapSort_FromCPC(me);
+    IEcoConnectionPoint* cp;
+    if (out == 0) return ERR_ECO_POINTER;
+    *out = 0;
+    if (object == 0) return ERR_ECO_POINTER;
+    cp = (IEcoConnectionPoint*)object->m_pISinkCP;
+    return createCEcoHeapSortEnumConnectionPoints(object->m_pIMem, &cp, 1, 0, out);
+}
+static int16_t ECOCALLMETHOD CEcoHeapSort_FindConnectionPoint(
+    IEcoConnectionPointContainer* me, const UGUID* iid, IEcoConnectionPoint** out) {
+    CEcoHeapSort_D8D41318* object = CEcoHeapSort_FromCPC(me);
+    if (out == 0) return ERR_ECO_POINTER;
+    *out = 0;
+    if (object == 0 || iid == 0) return ERR_ECO_POINTER;
+    if (!IsEqualUGUID(iid, &IID_IEcoHeapSortEvents)) return ERR_ECO_NOINTERFACE;
+    *out = (IEcoConnectionPoint*)object->m_pISinkCP;
+    (*out)->pVTbl->AddRef(*out);
+    return ERR_ECO_SUCCESS;
+}
+
+/* All five Fire_On... helpers use the lecture 5 EnumConnections/Next/QI path.
+ * Snapshot enumeration owns sink references; handler errors never stop traversal.
+ * No sink implementation or element type is known inside the component. */
+typedef enum HeapSortEvent { SortStarted, Compared, Swapped, HeapBuilt, SortFinished } HeapSortEvent;
+
+static void CEcoHeapSort_Fire(CEcoHeapSort_D8D41318* me, HeapSortEvent event,
+    const void* base, size_t count, size_t size, size_t left, size_t right, int result) {
+    IEcoConnectionPoint* cp = (IEcoConnectionPoint*)me->m_pISinkCP;
+    IEcoEnumConnections* enumerator = 0;
+    IEcoHeapSortEvents* sink = 0;
+    EcoConnectionData cd;
+    IEcoUnknown* source = me->m_pIUnkOuter != 0 ? me->m_pIUnkOuter :
+        (IEcoUnknown*)&me->m_pVTblIEcoHeapSort;
+    if (CEcoHeapSortConnectionPoint_Count(me->m_pISinkCP) == 0) return;
+    if (cp->pVTbl->EnumConnections(cp, &enumerator) != 0) return;
+    while (enumerator->pVTbl->Next(enumerator, 1, &cd, 0) == 0) {
+        if (cd.pUnk->pVTbl->QueryInterface(cd.pUnk, &IID_IEcoHeapSortEvents,
+            (void**)&sink) == 0) {
+            switch (event) {
+                case SortStarted: sink->pVTbl->OnSortStarted(sink, source, base, count, size); break;
+                case Compared: sink->pVTbl->OnCompare(sink, source, left, right, result); break;
+                case Swapped: sink->pVTbl->OnSortSwap(sink, source, base, count, size, left, right); break;
+                case HeapBuilt: sink->pVTbl->OnHeapBuilt(sink, source, base, count, size); break;
+                case SortFinished: sink->pVTbl->OnSortFinished(sink, source, base, count, size); break;
+            }
+            sink->pVTbl->Release(sink);
+        }
+        cd.pUnk->pVTbl->Release(cd.pUnk);
+    }
+    enumerator->pVTbl->Release(enumerator);
+}
+static void Fire_OnSortStarted(CEcoHeapSort_D8D41318* me, const void* base, size_t count, size_t size) {
+    CEcoHeapSort_Fire(me, SortStarted, base, count, size, 0, 0, 0);
+}
+static void Fire_OnCompare(CEcoHeapSort_D8D41318* me, size_t left, size_t right, int result) {
+    CEcoHeapSort_Fire(me, Compared, 0, 0, 0, left, right, result);
+}
+static void Fire_OnSortSwap(CEcoHeapSort_D8D41318* me, const void* base,
+    size_t count, size_t size, size_t left, size_t right) {
+    CEcoHeapSort_Fire(me, Swapped, base, count, size, left, right, 0);
+}
+static void Fire_OnHeapBuilt(CEcoHeapSort_D8D41318* me, const void* base, size_t count, size_t size) {
+    CEcoHeapSort_Fire(me, HeapBuilt, base, count, size, 0, 0, 0);
+}
+static void Fire_OnSortFinished(CEcoHeapSort_D8D41318* me, const void* base, size_t count, size_t size) {
+    CEcoHeapSort_Fire(me, SortFinished, base, count, size, 0, 0, 0);
+}
+
+static void CEcoHeapSort_Swap(CEcoHeapSort_D8D41318* me, unsigned char* base,
+                            size_t count, size_t size, size_t a, size_t b) {
+    unsigned char* left = base + a * size;
+    unsigned char* right = base + b * size;
     size_t index;
     unsigned char byte;
     for (index = 0; index < size; ++index) {
@@ -161,23 +257,29 @@ static void CEcoHeapSort_Swap(unsigned char* left, unsigned char* right, size_t 
         left[index] = right[index];
         right[index] = byte;
     }
+    Fire_OnSortSwap(me, base, count, size, a, b);
 }
 
 /* Only internal nodes have children. Testing root < count/2 BEFORE multiplying
  * guarantees that 2*root+1 and the possible right child fit size_t. */
-static void CEcoHeapSort_SiftDown(unsigned char* base, size_t count,
+static void CEcoHeapSort_SiftDown(CEcoHeapSort_D8D41318* me,
+                                unsigned char* base, size_t total, size_t count,
                                 size_t root, size_t size, EcoSortCompare_t compare) {
     size_t child;
+    int result;
     while (root < count / 2) {
         child = root * 2 + 1;
-        if (child + 1 < count &&
-            compare(base + child * size, base + (child + 1) * size) < 0) {
-            ++child;
+        if (child + 1 < count) {
+            result = compare(base + child * size, base + (child + 1) * size);
+            Fire_OnCompare(me, child, child + 1, result);
+            if (result < 0) ++child;
         }
-        if (compare(base + root * size, base + child * size) >= 0) {
+        result = compare(base + root * size, base + child * size);
+        Fire_OnCompare(me, root, child, result);
+        if (result >= 0) {
             break;
         }
-        CEcoHeapSort_Swap(base + root * size, base + child * size, size);
+        CEcoHeapSort_Swap(me, base, total, size, root, child);
         root = child;
     }
 }
@@ -188,6 +290,7 @@ static void ECOCALLMETHOD CEcoHeapSort_Sort(IEcoSortAndSearchPtr_t me, void* bas
     unsigned char* bytes = (unsigned char*)base;
     size_t root;
     size_t end;
+    CEcoHeapSort_D8D41318* object = CEcoHeapSort_FromSort(me);
 
     /* No array access or callback for zero/one element, even with null arguments. */
     if (count < 2) {
@@ -198,21 +301,24 @@ static void ECOCALLMETHOD CEcoHeapSort_Sort(IEcoSortAndSearchPtr_t me, void* bas
         return;
     }
 
+    Fire_OnSortStarted(object, base, count, size);
     /* Bottom-up construction of the maximum heap takes O(count) comparisons. */
     root = count / 2;
     while (root != 0) {
         --root;
-        CEcoHeapSort_SiftDown(bytes, count, root, size, compare);
+        CEcoHeapSort_SiftDown(object, bytes, count, count, root, size, compare);
     }
+    Fire_OnHeapBuilt(object, base, count, size);
 
     /* Move each maximum to the sorted suffix, then restore the smaller heap.
      * O(count*log(count)) comparisons; one byte and fixed indices of storage. */
     end = count;
     while (end > 1) {
         --end;
-        CEcoHeapSort_Swap(bytes, bytes + end * size, size);
-        CEcoHeapSort_SiftDown(bytes, end, 0, size, compare);
+        CEcoHeapSort_Swap(object, bytes, count, size, 0, end);
+        CEcoHeapSort_SiftDown(object, bytes, count, end, 0, size, compare);
     }
+    Fire_OnSortFinished(object, base, count, size);
 }
 
 /*
@@ -316,8 +422,13 @@ static int16_t ECOCALLMETHOD initCEcoHeapSort_D8D41318(/*in*/ CEcoHeapSort_D8D41
     if (result != 0 || pCMe->m_pIMem == 0) {
         result = ERR_ECO_GET_MEMORY_ALLOCATOR;
     }
-
-
+    else {
+        /* Dependencies belong to Init, in the existing Alloc -> object Init lifecycle.
+         * CP construction rolls back all of its resources on failure. */
+        result = createCEcoHeapSortConnectionPoint(pCMe->m_pIMem, pIBus,
+            (IEcoConnectionPointContainer*)&pCMe->m_pVTblICPC,
+            &IID_IEcoHeapSortEvents, &pCMe->m_pISinkCP);
+    }
 
     /* Freeing */
     pIBus->pVTbl->Release(pIBus);
@@ -367,6 +478,7 @@ static void ECOCALLMETHOD deleteCEcoHeapSort_D8D41318(/* in */ CEcoHeapSort_D8D4
 
     if (pCMe != 0 ) {
         pIMem = pCMe->m_pIMem;
+        deleteCEcoHeapSortConnectionPoint(pCMe->m_pISinkCP);
         /* Freeing */
         if ( pCMe->m_Name != 0 ) {
             pIMem->pVTbl->Free(pIMem, pCMe->m_Name);
@@ -419,6 +531,10 @@ static int16_t ECOCALLMETHOD InnerQuery(IEcoUnknown* me, const UGUID* iid, void*
         *out = &object->m_pVTblIEcoSortAndSearch;
         object->m_pVTblIEcoSortAndSearch->AddRef((IEcoSortAndSearch*)*out);
     }
+    else if (IsEqualUGUID(iid, &IID_IEcoConnectionPointContainer)) {
+        *out = &object->m_pVTblICPC;
+        object->m_pVTblICPC->AddRef((IEcoConnectionPointContainer*)*out);
+    }
     else return ERR_ECO_NOINTERFACE;
     /* Public references belong to the controller, private references to Lab1. */
     return ERR_ECO_SUCCESS;
@@ -443,6 +559,11 @@ IEcoSortAndSearchVTbl g_IEcoSortAndSearchVTbl_D8D41318 = {
     CEcoHeapSort_Sort
 };
 
+static IEcoConnectionPointContainerVTbl g_CEcoHeapSort_CPCVTbl = {
+    CEcoHeapSort_CPCQueryInterface, CEcoHeapSort_CPCAddRef, CEcoHeapSort_CPCRelease,
+    CEcoHeapSort_EnumConnectionPoints, CEcoHeapSort_FindConnectionPoint
+};
+
 
 
 /* Object Instance */
@@ -458,5 +579,7 @@ CEcoHeapSort_D8D41318 g_xCEcoHeapSort_D8D41318 = {
     0, /* m_pISys */
     0, /* m_Name */
     &g_CEcoHeapSort_NondelegatingVTbl,
-    0  /* m_pIUnkOuter */
+    0, /* m_pIUnkOuter */
+    &g_CEcoHeapSort_CPCVTbl,
+    0  /* m_pISinkCP: one parent-owned point per instance */
 };

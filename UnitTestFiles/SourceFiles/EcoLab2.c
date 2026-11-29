@@ -359,10 +359,11 @@ static int RunTests(IEcoUnknown* system, IEcoInterfaceBus1* bus, IEcoMemoryAlloc
         GetIEcoComponentFactoryPtr_3A8E44677E82475CB4A3719ED8397E61,
         GetIEcoComponentFactoryPtr_872FEF1DE3314B87AD44D1E7C232C2F0,
         GetIEcoComponentFactoryPtr_A3A5BD4760D34C1691719DF4D8D41318,
-        GetIEcoComponentFactoryPtr_7414119208E64736AB0291D080C56228
+        GetIEcoComponentFactoryPtr_7414119208E64736AB0291D080C56228,
+        GetIEcoComponentFactoryPtr_53884AFC93C448ECAA929C8D3A562281
     };
     const UGUID* cids[] = {&CID_EcoCalculatorA, &CID_EcoCalculatorB, &CID_EcoCalculatorD,
-        &CID_EcoCalculatorE, &CID_EcoHeapSort, &CID_EcoLab2};
+        &CID_EcoCalculatorE, &CID_EcoHeapSort, &CID_EcoLab2, &CID_EcoList1};
     EcoLab2Config config;
     IEcoLab2* lab = 0;
     IEcoUnknown* factoryIdentity = 0;
@@ -429,7 +430,7 @@ static int RunTests(IEcoUnknown* system, IEcoInterfaceBus1* bus, IEcoMemoryAlloc
     CHECK(configured->pVTbl->AllocWithConfig(configured, system, 0,
         &IID_IEcoLab2, &invalid) == ERR_ECO_POINTER && invalid == 0);
     /* Factories must reject invalid inputs and prohibited aggregation before allocation. */
-    for (i = 0; i < COUNT(factories); ++i) {
+    for (i = 0; i < COUNT(factories) - 1; ++i) {
         invalid = system;
         CHECK(factories[i]->pVTbl->Alloc(factories[i], 0, 0,
             &IID_IEcoUnknown, &invalid) == ERR_ECO_POINTER && invalid == 0);

@@ -1,0 +1,21 @@
+# Client events demo and automatic checks, using the existing build rules.
+OUT_NAME = EcoLab3
+CLIENT_SOURCE = EcoLab3
+CLIENT_VARIANT = /Lab3
+EXTRA_CLIENT_OBJECTS = CEcoHeapSortSink.o
+include $(dir $(abspath $(lastword $(MAKEFILE_LIST))))MakefileExe
+
+ifneq ($(TARGET),1)
+$(error Lab3 client uses static Eco registration; build the .so with Makefile TARGET=2)
+endif
+
+.PHONY: check check-all check-deps
+check: all
+	$(OUT_DIR)/$(OUT_NAME)
+check-all: check check-deps
+	$(MAKE) -C $(MAKEFILE_DIR) -f MakefileLab2 TARGET=1 ARCH=$(ARCH) DEBUG=$(DEBUG) check-all
+check-deps:
+	$(MAKE) -C $(MAKEFILE_DIR) -f Makefile TARGET=2 ARCH=$(ARCH) DEBUG=$(DEBUG)
+	@test -z "`nm -D --undefined-only $(PROJECT_ROOT)/BuildFiles/Linux/$(ARCH_TARGET)/Dynamic$(CONFIG_DIR)/A3A5BD4760D34C1691719DF4D8D41318.so`"
+	@! readelf -d $(PROJECT_ROOT)/BuildFiles/Linux/$(ARCH_TARGET)/Dynamic$(CONFIG_DIR)/A3A5BD4760D34C1691719DF4D8D41318.so | grep NEEDED
+	@echo "PASS: component .so has no NEEDED entries or undefined symbols"

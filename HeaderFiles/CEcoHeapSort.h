@@ -24,6 +24,7 @@
 #include "IEcoSortAndSearch.h"
 #include "IEcoSystem1.h"
 #include "IdEcoMemoryManager1.h"
+#include "CEcoHeapSortConnectionPoint.h"
 
 typedef struct CEcoHeapSort_D8D41318* CEcoHeapSort_D8D41318Ptr_t;
 
@@ -59,6 +60,9 @@ typedef struct CEcoHeapSort_D8D41318 {
     /* Private identity and borrowed controlling unknown for ACOM aggregation. */
     IEcoUnknownVTbl* m_pVTblINondelegatingUnknown;
     IEcoUnknown* m_pIUnkOuter;
+
+    IEcoConnectionPointContainerVTbl* m_pVTblICPC;
+    CEcoHeapSortConnectionPoint* m_pISinkCP;
 
 } CEcoHeapSort_D8D41318;
 

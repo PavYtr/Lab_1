@@ -111,17 +111,20 @@ INC = -I "$(ECO_FRAMEWORK)$(SLASH)Eco.Core1$(SLASH)SharedFiles" \
 -I "$(ECO_FRAMEWORK)$(SLASH)Eco.MemoryManager1$(SLASH)SharedFiles" \
 -I "$(ECO_FRAMEWORK)$(SLASH)Eco.FileSystemManagement1$(SLASH)SharedFiles" \
 -I "$(ECO_FRAMEWORK)$(SLASH)Eco.System1$(SLASH)SharedFiles" \
+-I "$(ECO_FRAMEWORK)/Eco.List1/SharedFiles" \
+-I $(PROJECT_ROOT)/UnitTestFiles/HeaderFiles \
 -I $(PROJECT_ROOT)/SharedFiles$(SLASH) \
 -I $(PROJECT_ROOT)/HeaderFiles$(SLASH) \
 -I $(PROJECT_ROOT)/HeaderFiles$(SLASH)$(ARCH)
 
 # --- Linker Configuration ---
-LIB_DIR = -L "$(ECO_FRAMEWORK)$(SLASH)Eco.Core1$(SLASH)BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)StaticRelease" \
+LIB_DIR = -L "$(ECO_FRAMEWORK)/Eco.List1/BuildFiles/$(PLATFORM)/$(ARCH_TARGET)/StaticRelease" \
+-L "$(ECO_FRAMEWORK)$(SLASH)Eco.Core1$(SLASH)BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)StaticRelease" \
 -L "$(ECO_FRAMEWORK)$(SLASH)Eco.InterfaceBus1$(SLASH)BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)StaticRelease" \
 -L "$(ECO_FRAMEWORK)$(SLASH)Eco.MemoryManager1$(SLASH)BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)StaticRelease" \
 -L "$(ECO_FRAMEWORK)$(SLASH)Eco.FileSystemManagement1$(SLASH)BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)StaticRelease" \
 -L "$(ECO_FRAMEWORK)$(SLASH)Eco.System1$(SLASH)BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)StaticRelease"\
--L "$(PROJECT_ROOT)/BuildFiles$(SLASH)$(PLATFORM)$(SLASH)$(ARCH_TARGET)$(SLASH)$(BASE_TARGET)$(CONFIG_DIR)"
+-L "$(OUT_DIR)"
 
 # Global Compiler Flags (-DECO_LINUX )
 CCFLAGS = $(SYSROOT) -Wall -ffreestanding -fno-builtin $(CCFLAGS_BASE) $(CCFLAGS_ARCH) -DUGUID_UTILITY -DECO_LINUX $(LANG_STD_FLAGS) $(INC) $(EXTRA_CCFLAGS)
@@ -135,13 +138,13 @@ endif
 
 ifeq ($(TARGET), 1)
     # Eco archives refer to each other; rescan the group until resolved.
-    LIBS_TARGET = -Wl,--start-group -lA3A5BD4760D34C1691719DF4D8D41318 $(EXTRA_LIBS) -l$(ECO_GEN_SYS_LIB) -l00000000000000000000000042757331 -l0000000000000000000000004D656D31 -l00000000000000000000000046534D31 -Wl,--end-group -lm -ldl -lgcc
+    LIBS_TARGET = -Wl,--start-group -lA3A5BD4760D34C1691719DF4D8D41318 $(EXTRA_LIBS) -l53884AFC93C448ECAA929C8D3A562281 -l$(ECO_GEN_SYS_LIB) -l00000000000000000000000042757331 -l0000000000000000000000004D656D31 -l00000000000000000000000046534D31 -Wl,--end-group -lm -ldl -lgcc
 else
     LIBS_TARGET = -lgcc -ldl -l$(ECO_GEN_SYS_LIB)
 endif
 
 # Linker flags and Bare-metal libraries
-LDFLAGS = $(SYSROOT) $(LDFLAGS_ARCH)
+LDFLAGS = $(SYSROOT) $(LDFLAGS_ARCH) $(EXTRA_LDFLAGS)
 LIBS = $(LIB_DIR) $(LIBS_TARGET)
 
 # --- Source and Object Files ---
@@ -149,7 +152,7 @@ SRC_C = $(PROJECT_ROOT)/UnitTestFiles$(SLASH)SourceFiles$(SLASH)$(CLIENT_SOURCE)
 SRC_S = 
 
 OBJ_DIR = $(OUT_DIR)/obj/client$(CLIENT_VARIANT)
-OBJ = $(OBJ_DIR)/$(CLIENT_SOURCE).o
+OBJ = $(OBJ_DIR)/$(CLIENT_SOURCE).o $(addprefix $(OBJ_DIR)/,$(EXTRA_CLIENT_OBJECTS))
 DEP = $(OBJ:.o=.d)
 COMPONENT_LIB = $(OUT_DIR)/libA3A5BD4760D34C1691719DF4D8D41318.a
 

@@ -37,7 +37,6 @@ DerivedData/
 .DS_Store
 Thumbs.db
 
-# Локальное задание для агента
 /prompt.txt
 Список заданий_1_v1.pdf
 Задание_2.pdf

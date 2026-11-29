@@ -9,6 +9,7 @@
 #include "IEcoSystem1.h"
 #include "IdEcoInterfaceBus1.h"
 #include "IdEcoHeapSort.h"
+#include "IdEcoList1.h"
 #include "IEcoSortAndSearch.h"
 
 #define SAMPLES 9
@@ -185,6 +186,8 @@ int16_t EcoMain(IEcoUnknown* unknown) {
         goto Cleanup;
     if (system->pVTbl->QueryInterface(system, &IID_IEcoInterfaceBus1, (void**)&bus) != 0 || !bus)
         goto Cleanup;
+    if (bus->pVTbl->RegisterComponent(bus, &CID_EcoList1,
+        (IEcoUnknown*)GetIEcoComponentFactoryPtr_53884AFC93C448ECAA929C8D3A562281) != 0) goto Cleanup;
     if (bus->pVTbl->RegisterComponent(bus, &CID_EcoHeapSort,
             (IEcoUnknown*)GetIEcoComponentFactoryPtr_A3A5BD4760D34C1691719DF4D8D41318) != 0)
         goto Cleanup;

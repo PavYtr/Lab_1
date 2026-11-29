@@ -106,11 +106,12 @@ INC = -I "$(ECO_FRAMEWORK)$(SLASH)Eco.Core1$(SLASH)SharedFiles" \
 -I "$(ECO_FRAMEWORK)$(SLASH)Eco.MemoryManager1$(SLASH)SharedFiles" \
 -I "$(ECO_FRAMEWORK)$(SLASH)Eco.FileSystemManagement1$(SLASH)SharedFiles" \
 -I "$(ECO_FRAMEWORK)$(SLASH)Eco.System1$(SLASH)SharedFiles" \
+-I "$(ECO_FRAMEWORK)/Eco.List1/SharedFiles" \
 -I $(PROJECT_ROOT)/HeaderFiles \
 -I $(PROJECT_ROOT)/SharedFiles
 
 # Global Compiler Flags (-DECO_LINUX )
-CCFLAGS = $(SYSROOT) -Wall -ffreestanding -fno-builtin $(CCFLAGS_BASE) $(CCFLAGS_ARCH) -DUGUID_UTILITY -DECO_LINUX $(LANG_STD_FLAGS) $(INC)
+CCFLAGS = $(SYSROOT) -Wall -ffreestanding -fno-builtin $(CCFLAGS_BASE) $(CCFLAGS_ARCH) -DUGUID_UTILITY -DECO_LINUX $(LANG_STD_FLAGS) $(INC) $(EXTRA_CCFLAGS)
 
 # Debug vs Release Flags
 ifeq ($(DEBUG), 1)
@@ -120,15 +121,18 @@ else
 endif
 
 # Linker flags and Bare-metal libraries
-LDFLAGS = $(SYSROOT) $(LDFLAGS_ARCH)
+LDFLAGS = $(SYSROOT) $(LDFLAGS_ARCH) $(EXTRA_LDFLAGS)
 LIBS = -lgcc
 
 # --- Source and Object Files ---
 SRC = $(PROJECT_ROOT)/SourceFiles$(SLASH)CEcoHeapSort.c \
-      $(PROJECT_ROOT)/SourceFiles$(SLASH)CEcoHeapSortFactory.c
+      $(PROJECT_ROOT)/SourceFiles$(SLASH)CEcoHeapSortFactory.c \
+      $(PROJECT_ROOT)/SourceFiles/CEcoHeapSortConnectionPoint.c \
+      $(PROJECT_ROOT)/SourceFiles/CEcoHeapSortEnumConnectionPoints.c \
+      $(PROJECT_ROOT)/SourceFiles/CEcoHeapSortEnumConnections.c
 
 OBJ_DIR = $(OUT_DIR)/obj/component
-OBJ = $(OBJ_DIR)/CEcoHeapSort.o $(OBJ_DIR)/CEcoHeapSortFactory.o
+OBJ = $(addprefix $(OBJ_DIR)/,$(notdir $(SRC:.c=.o)))
 DEP = $(OBJ:.o=.d)
 
 .PHONY: all clean

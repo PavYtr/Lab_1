@@ -5,6 +5,7 @@
 #include "IEcoSystem1.h"
 #include "IEcoInterfaceBus1.h"
 #include "IdEcoMemoryManager1.h"
+#include "IdEcoList1.h"
 #include <stddef.h>
 
 typedef struct Probe {
@@ -15,6 +16,7 @@ typedef struct Probe {
     uint32_t sysRefs, busRefs, memRefs;
     unsigned allocations, queries, live, frees, badFrees;
     unsigned failAllocation, failQuery;
+    unsigned inListFactory;
     void* blocks[128];
     unsigned blockCount;
     const UGUID* missing;
@@ -132,6 +134,12 @@ static int16_t ECOCALLMETHOD BusComponent(IEcoInterfaceBus1* me, const UGUID* ci
     if (out == 0) return ERR_ECO_POINTER;
     *out = 0;
     if (cid == 0 || iid == 0) return ERR_ECO_POINTER;
+    /* Fault injection covers project code and the List1 acquisition boundary.
+     * The prebuilt List1 uses the actual allocator: its internals are not ours
+     * (the shipped binary leaks an allocator reference on failed construction). */
+    if (p->inListFactory && IsEqualUGUID(cid, &CID_EcoMemoryManager1)) {
+        return p->actualMemory->pVTbl->QueryInterface(p->actualMemory, iid, out);
+    }
     ++p->queries;
     if (p->queries == p->failQuery || (p->missing != 0 && IsEqualUGUID(cid, p->missing)))
         return ERR_ECO_FAIL;
@@ -139,11 +147,21 @@ static int16_t ECOCALLMETHOD BusComponent(IEcoInterfaceBus1* me, const UGUID* ci
         *out = &p->memory; MemAdd(&p->memory); return 0;
     }
     if (IsEqualUGUID(cid, &CID_EcoHeapSort)) factory = GetIEcoComponentFactoryPtr_A3A5BD4760D34C1691719DF4D8D41318;
+    else if (IsEqualUGUID(cid, &CID_EcoList1)) {
+        int16_t result;
+        factory = GetIEcoComponentFactoryPtr_53884AFC93C448ECAA929C8D3A562281;
+        p->inListFactory = 1;
+        result = factory->pVTbl->Alloc(factory, (IEcoUnknown*)&p->system, outer, iid, out);
+        p->inListFactory = 0;
+        return result;
+    }
+#ifndef ECO_HEAP_SORT_ONLY
     else if (IsEqualUGUID(cid, &CID_EcoCalculatorA)) factory = GetIEcoComponentFactoryPtr_4828F6552E4540E78121EBD220DC360E;
     else if (IsEqualUGUID(cid, &CID_EcoCalculatorB)) factory = GetIEcoComponentFactoryPtr_AE202E543CE54550899603BD70C62565;
     else if (IsEqualUGUID(cid, &CID_EcoCalculatorD)) factory = GetIEcoComponentFactoryPtr_3A8E44677E82475CB4A3719ED8397E61;
     else if (IsEqualUGUID(cid, &CID_EcoCalculatorE)) factory = GetIEcoComponentFactoryPtr_872FEF1DE3314B87AD44D1E7C232C2F0;
     else if (IsEqualUGUID(cid, &CID_EcoLab2)) factory = GetIEcoComponentFactoryPtr_7414119208E64736AB0291D080C56228;
+#endif
     if (factory == 0) return ERR_ECO_NOINTERFACE;
     return factory->pVTbl->Alloc(factory, (IEcoUnknown*)&p->system, outer, iid, out);
 }

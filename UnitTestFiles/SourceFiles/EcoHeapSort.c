@@ -2,6 +2,7 @@
 #include "IEcoSystem1.h"
 #include "IdEcoInterfaceBus1.h"
 #include "IdEcoHeapSort.h"
+#include "IdEcoList1.h"
 #include "IEcoSortAndSearch.h"
 #include <limits.h>
 
@@ -342,6 +343,9 @@ int16_t EcoMain(IEcoUnknown* pIUnk) {
         goto Release;
     }
 #ifdef ECO_LIB
+    result = pIBus->pVTbl->RegisterComponent(pIBus, &CID_EcoList1,
+        (IEcoUnknown*)GetIEcoComponentFactoryPtr_53884AFC93C448ECAA929C8D3A562281);
+    if (result != 0) goto Release;
     result = pIBus->pVTbl->RegisterComponent(pIBus, &CID_EcoHeapSort,
         (IEcoUnknown*)GetIEcoComponentFactoryPtr_A3A5BD4760D34C1691719DF4D8D41318);
     if (result != 0) {
