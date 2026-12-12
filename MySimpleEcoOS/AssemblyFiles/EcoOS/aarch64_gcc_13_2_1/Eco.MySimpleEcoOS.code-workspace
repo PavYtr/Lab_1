@@ -1,0 +1,44 @@
+{
+    "folders": [
+        { "path": "../../.." },
+        { "path": "../../../../Eco.Mutex1Lab" },
+        { "path": "../../../../Eco.TaskScheduler1Lab" }
+    ],
+    "settings": {
+        "C_Cpp.default.compilerPath": "${env:ECO_TOOLCHAIN}/xpack-aarch64-none-elf-gcc-13.2.1-1.1/bin/aarch64-none-elf-gcc",
+        "C_Cpp.default.cStandard": "gnu89",
+        "C_Cpp.default.defines": ["ECO_OS", "ECO_LIB", "ECO_BCM283X", "ECO_AARCH64", "UGUID_UTILITY"],
+        "C_Cpp.default.includePath": [
+            "${workspaceFolder}/../Eco.Mutex1Lab/HeaderFiles",
+            "${workspaceFolder}/../Eco.TaskScheduler1Lab/HeaderFiles",
+            "${workspaceFolder}/../Eco.Mutex1Lab/SharedFiles",
+            "${workspaceFolder}/../Eco.TaskScheduler1Lab/SharedFiles",
+            "${env:ECO_FRAMEWORK}/Eco.Core1/SharedFiles",
+            "${env:ECO_FRAMEWORK}/Eco.InterfaceBus1/SharedFiles",
+            "${env:ECO_FRAMEWORK}/Eco.MemoryManager1/SharedFiles",
+            "${env:ECO_FRAMEWORK}/Eco.Mutex1/SharedFiles",
+            "${env:ECO_FRAMEWORK}/Eco.IPCC.Mailbox1/SharedFiles",
+            "${env:ECO_FRAMEWORK}/Eco.VFB1/SharedFiles"
+        ]
+    },
+    "tasks": {
+        "version": "2.0.0",
+        "tasks": [
+            {
+                "label": "Lab4 build",
+                "type": "process",
+                "command": "make",
+                "args": ["-C", "${workspaceFolder:MySimpleEcoOS}/AssemblyFiles/EcoOS/aarch64_gcc_13_2_1"],
+                "group": { "kind": "build", "isDefault": true },
+                "problemMatcher": "$gcc"
+            },
+            {
+                "label": "Lab4 QEMU",
+                "type": "process",
+                "command": "${workspaceFolder:MySimpleEcoOS}/AssemblyFiles/EcoOS/aarch64_gcc_13_2_1/run.sh",
+                "dependsOn": "Lab4 build",
+                "problemMatcher": []
+            }
+        ]
+    }
+}

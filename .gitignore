@@ -5,6 +5,12 @@
 
 # Результаты сборки
 /BuildFiles/
+/Eco.Mutex1Lab/BuildFiles/
+/Eco.TaskScheduler1Lab/BuildFiles/
+/MySimpleEcoOS/BuildFiles/
+/MySimpleEcoOS/AssemblyFiles/EcoOS/*/kernel.elf
+/MySimpleEcoOS/AssemblyFiles/EcoOS/*/kernel8.img
+/MySimpleEcoOS/AssemblyFiles/EcoOS/*/kernel.list
 *.o
 *.obj
 *.d
